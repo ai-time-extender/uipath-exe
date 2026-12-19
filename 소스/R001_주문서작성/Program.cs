@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("주문서 작성 (R001_CreateInvoice)")]
 [assembly: AssemblyProduct("주문서 작성")]
-[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
 
 namespace UiPathConv
 {

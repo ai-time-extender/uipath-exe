@@ -6,3 +6,4 @@
 *.yml text eol=lf
 *.xlsx binary
 *.exe binary
+*.pptx binary

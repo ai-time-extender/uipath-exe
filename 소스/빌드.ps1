@@ -6,7 +6,8 @@ $refs = 'System.dll','System.Core.dll','System.Xml.dll','System.Drawing.dll','Sy
 $common = Get-ChildItem "$here\공통\*.cs" | ForEach-Object FullName
 function Build($exe, $dir, $template) {
     $res = @(); $t = "$here\템플릿\$template"
-    if (Test-Path $t) { $res = @("/resource:$t,$template") } else { "주의: 템플릿\$template 이 없어 프로그램 안에 넣지 못했습니다. 실행할 때 exe 옆에 두어야 합니다." }
+    $g = "$top\사용법.pptx"; if (Test-Path $g) { $res += "/resource:$g,guide.pptx" } else { "주의: 사용법.pptx가 없어 프로그램 안에 넣지 못했습니다." }
+    if (Test-Path $t) { $res += "/resource:$t,$template" } else { "주의: 템플릿\$template 이 없어 프로그램 안에 넣지 못했습니다. 실행할 때 exe 옆에 두어야 합니다." }
     & $csc /nologo /target:winexe /platform:anycpu /optimize+ "/out:$top\$exe" $refs $res $common (Get-ChildItem "$here\$dir\*.cs" | ForEach-Object FullName)
     if ($LASTEXITCODE -eq 0) { "$exe 완료" } else { "$exe 실패"; $script:failed = $true }
 }

@@ -12,6 +12,11 @@ $programs = @(
 # 1. 빌드 (윈도우에 들어 있는 csc.exe)
 & "$root\소스\빌드.ps1"
 if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }
+# 사용법.pptx가 두 프로그램 안에 그대로 들어갔는지 확인 ([사용법 받기] 버튼이 꺼내 주는 파일)
+$latin = [Text.Encoding]::GetEncoding(28591)
+$guide = $latin.GetString([IO.File]::ReadAllBytes("$root\사용법.pptx"))
+foreach ($p in $programs) { if (-not $latin.GetString([IO.File]::ReadAllBytes("$root\$($p.Exe)")).Contains($guide)) { throw "$($p.Exe) 안에 사용법.pptx가 없습니다" } }
+'사용법 포함 확인'
 
 # 2. 테스트 데이터로 창 없이 실행 (/run). 결과는 run.log에 남습니다.
 $work = Join-Path $env:RUNNER_TEMP '테스트'
@@ -49,7 +54,7 @@ Add-Type -AssemblyName System.IO.Compression
 function Texts($path) {
     $b = [IO.File]::ReadAllBytes($path)
     $out = @([Text.Encoding]::UTF8.GetString($b), [Text.Encoding]::Unicode.GetString($b), [Text.Encoding]::Unicode.GetString($b, 1, $b.Length - 1))
-    if ($path -match '\.(xlsx|zip)$') {
+    if ($path -match '\.(xlsx|zip|pptx)$') {
         $z = New-Object IO.Compression.ZipArchive((New-Object IO.MemoryStream(, $b)))
         foreach ($e in $z.Entries) { $r = New-Object IO.StreamReader($e.Open(), [Text.Encoding]::UTF8); $out += $r.ReadToEnd(); $r.Close() }
         $z.Dispose()
@@ -88,7 +93,7 @@ foreach ($p in $programs) {
     [IO.File]::WriteAllText("$out\$($p.Name).version.txt", "$($vers[$p.Name])`r`n$((Get-FileHash "$root\$($p.Exe)").Hash)`r`n$notes", $utf8)
     $assets += "$out\$($p.Name).exe", "$out\$($p.Name).version.txt"
 }
-Copy-Item "$root\사용법.txt" "$pack\사용법.txt"
+Copy-Item "$root\사용법.pptx" "$pack\사용법.pptx"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($pack, "$out\programs.zip", 'Optimal', $false, [Text.Encoding]::UTF8)
 $assets += "$out\programs.zip"

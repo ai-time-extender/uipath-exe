@@ -60,7 +60,7 @@ namespace UiPathConv
     public class RunForm : Form
     {
         public class Field { public string Label, Hint; public bool Folder; public TextBox Box = new TextBox(); }
-        readonly List<Field> fields; readonly Func<string[], Action<string>, string> work; readonly TextBox log = new TextBox(); readonly Button run = new Button(); readonly string title;
+        readonly List<Field> fields; readonly Func<string[], Action<string>, string> work; readonly TextBox log = new TextBox(); readonly Button run = new Button(), guide = new Button(); readonly string title;
 
         public RunForm(string title, string button, Func<string[], Action<string>, string> work, params Field[] fields)
         {
@@ -75,11 +75,12 @@ namespace UiPathConv
                 top.Controls.Add(new Label { Text = fld.Label, AutoSize = true, Margin = new Padding(0, 8, 8, 0) }); top.Controls.Add(fld.Box); top.Controls.Add(pick);
             }
             run.Text = button; run.AutoSize = true; run.Padding = new Padding(14, 4, 14, 4); run.Margin = new Padding(14, 6, 0, 6);
-            var act = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true }; act.Controls.Add(run);
+            guide.Text = "사용법 받기"; guide.AutoSize = true; guide.Padding = new Padding(10, 4, 10, 4); guide.Margin = new Padding(8, 6, 0, 6);
+            var act = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true }; act.Controls.Add(run); act.Controls.Add(guide);
             log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical; log.Dock = DockStyle.Fill; log.BackColor = SystemColors.Window;
             var mid = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 4, 14, 14) }; mid.Controls.Add(log);
             Controls.Add(mid); Controls.Add(act); Controls.Add(top);
-            run.Click += (s, e) => Go();
+            run.Click += (s, e) => Go(); guide.Click += (s, e) => SaveGuide();
             DragEnter += (s, e) => { if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy; };
             DragDrop += (s, e) => { foreach (var p in (string[])e.Data.GetData(DataFormats.FileDrop)) { var f = fields.FirstOrDefault(x => x.Folder == Directory.Exists(p)); if (f != null) f.Box.Text = p; } };
             Load += (s, e) => { if (Updater.CleanOld()) Say(Updater.Current + " 버전으로 업데이트했습니다."); };
@@ -106,6 +107,38 @@ namespace UiPathConv
             });
         }
 
+        // The usage guide (PowerPoint) travels inside the program, so it always matches the version and needs no internet
+        public const string GuideName = "주문서·잔량관리 사용법.pptx";
+        public static bool WriteGuide(string path)
+        {
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("guide.pptx"))
+            {
+                if (s == null) return false;
+                using (var f = File.Create(path)) s.CopyTo(f);
+                return true;
+            }
+        }
+
+        void SaveGuide()
+        {
+            using (var d = new SaveFileDialog { Title = "사용법을 저장할 곳", Filter = "파워포인트 파일|*.pptx", FileName = GuideName, InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                try { if (!WriteGuide(d.FileName)) { MessageBox.Show(this, "이 프로그램에는 사용법이 들어 있지 않습니다.", title); return; } }
+                catch (Exception e) { MessageBox.Show(this, "사용법을 저장하지 못했습니다. 같은 파일이 열려 있으면 닫고 다시 눌러 주세요.\n\n" + e.Message, title, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+                if (MessageBox.Show(this, "사용법을 저장했습니다.\n\n" + d.FileName + "\n\n지금 열까요?", title, MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+                try { System.Diagnostics.Process.Start(d.FileName); } catch (Exception e) { MessageBox.Show(this, "파일을 열지 못했습니다. 파워포인트가 있는 PC에서 열어 주세요.\n\n" + e.Message, title); }
+            }
+        }
+
+        // A file that Excel holds open cannot be overwritten: say so in words
+        public static string Explain(Exception e)
+        {
+            if (e is UserError) return e.Message;
+            if (e is IOException || e is UnauthorizedAccessException) return "파일을 쓰지 못했습니다. 결과 파일이 엑셀에서 열려 있으면 닫고 다시 눌러 주세요.\n\n" + e.Message;
+            return e.ToString();
+        }
+
         void Pick(Field f)
         {
             if (f.Folder) { using (var d = new FolderBrowserDialog { Description = f.Hint, SelectedPath = f.Box.Text }) if (d.ShowDialog(this) == DialogResult.OK) f.Box.Text = d.SelectedPath; }
@@ -125,7 +158,7 @@ namespace UiPathConv
                 BeginInvoke(new Action(() =>
                 {
                     run.Enabled = true;
-                    if (err != null) { Say("오류: " + err.Message); MessageBox.Show(this, err is UserError ? err.Message : err.ToString(), title + " - 오류", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+                    if (err != null) { Say("오류: " + err.Message); MessageBox.Show(this, Explain(err), title + " - 오류", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
                     if (MessageBox.Show(this, "완료했습니다.\n\n" + done + "\n\n결과 파일을 열까요?", title, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                         try { System.Diagnostics.Process.Start(done); } catch (Exception e) { MessageBox.Show(this, e.Message, title); }
                 }));
@@ -141,6 +174,7 @@ namespace UiPathConv
             var log = new StringBuilder(); Action<string> say = s => { Console.WriteLine(s); log.AppendLine(s); }; int code = 0;
             try { say("완료: " + work(a.Skip(1).ToArray(), say)); }
             catch (UserError e) { say("오류: " + e.Message); code = 1; }
+            catch (IOException e) { say("오류: " + RunForm.Explain(e)); code = 1; }
             catch (Exception e) { say("오류: " + e); code = 2; }
             try { File.WriteAllText(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "run.log"), log.ToString(), new UTF8Encoding(true)); } catch { }
             return code;

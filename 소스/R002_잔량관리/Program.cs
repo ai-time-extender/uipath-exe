@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("잔량관리 작성 (R002_CreateInventoryBalance)")]
 [assembly: AssemblyProduct("잔량관리 작성")]
-[assembly: AssemblyVersion("1.0.6.0")]
+[assembly: AssemblyVersion("1.0.7.0")]
 
 namespace UiPathConv
 {
