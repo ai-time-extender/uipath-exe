@@ -1,0 +1,5 @@
+*.exe
+*.exe.old*
+*.exe.new
+run.log
+테스트/*_변환결과*.xlsx

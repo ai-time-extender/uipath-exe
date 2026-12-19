@@ -1,0 +1,34 @@
+# 올릴 때마다 윈도우에서 빌드하고 테스트합니다. 프로그램 버전이 올라갔으면 릴리스로 배포하고,
+# 쓰고 있는 프로그램은 다음에 켤 때 새 버전을 알려 줍니다. 할 일은 전부 .github/ci.ps1에 있습니다.
+name: 빌드, 테스트, 배포
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BLOCKED_WORDS: ${{ secrets.BLOCKED_WORDS }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, test, release
+        shell: pwsh
+        run: ./.github/ci.ps1
+      - name: Keep the programs and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: programs
+          path: |
+            *.exe
+            run.log
+            ${{ runner.temp }}/테스트/*결과*.xlsx
+          if-no-files-found: ignore
